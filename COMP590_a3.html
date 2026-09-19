@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<!--
+Created using JS Bin
+http://jsbin.com
+
+Copyright (c) 2026 by anonymous (http://jsbin.com/ziqosizexu/1/edit)
+
+Released under the MIT license: http://jsbin.mit-license.org
+-->
+<meta name="robots" content="noindex">
+<html>
+<head>
+  <meta name="description" content="Super Epic Space Cat">
+</head>
+
+<body>
+  <canvas id="myCanvas" width="400" height="300" style="border:1px solid #000000;"></canvas>
+
+  <br>
+  <label>FPS: </label>
+  <input type="range" id="fpsSlider" min="1" max="60" value="60"
+         oninput="updateFrameRate(this.value)">
+  <span id="FrameRateLabel">60</span>
+
+  <script>
+    "use strict"
+
+    var maxFps = 60;
+
+    function updateFrameRate(newFrameRate)
+    {
+      maxFps = newFrameRate;
+      document.getElementById("FrameRateLabel").innerHTML = maxFps;
+    }
+
+    window.onload = function() {
+
+      var canvas = document.getElementById("myCanvas");
+      var context = canvas.getContext("2d");
+
+      // Game objects
+      var ufo = {
+        x: 340,
+        y: 225,
+        radius: 20,
+        speed: 2
+      };
+
+      var stars = [
+        {x: 40, y: 60, collected: false},
+        {x: 150, y: 30, collected: false},
+        {x: 280, y: 50, collected: false},
+        {x: 350, y: 100, collected: false},
+        {x: 170, y: 150, collected: false},
+        {x: 130, y: 220, collected: false},
+        {x: 200, y: 260, collected: false}
+      ];
+
+      var asteroids = [
+        {x: 210, y: 80, radius: 14},
+        {x: 250, y: 170, radius: 16},
+        {x: 130, y: 110, radius: 12},
+        {x: 90, y: 175, radius: 14}
+      ];
+
+      var keys = {};
+      var starsCollected = 0;
+      var gameState = "playing";
+      var antennaAngle = 0;
+
+      // Fixed timestep
+      var fixedTimeStep = 1 / 60;
+      var accumulatedTime = 0;
+      var lastTime = 0;
+      var lastFrameTimeMs = 0;
+
+
+      window.addEventListener("keydown", function(event) {
+        keys[event.key] = true;
+
+        if ((event.key == "r" || event.key == "R") && gameState != "playing") {
+          restartGame();
+        }
+      });
+
+      window.addEventListener("keyup", function(event) {
+        keys[event.key] = false;
+      });
+
+
+      // Game loop
+      requestAnimationFrame(mainLoop);
+
+      function mainLoop(currentTime) {
+
+        // Get the amount of time since the last update
+        var elapsedTime = (currentTime - lastTime) / 1000;
+        lastTime = currentTime;
+
+        if (elapsedTime > 0.1) {
+          elapsedTime = 0.1;
+        }
+
+        accumulatedTime = accumulatedTime + elapsedTime;
+
+        // Update the game using a fixed timestep
+        while (accumulatedTime >= fixedTimeStep) {
+          update();
+          accumulatedTime = accumulatedTime - fixedTimeStep;
+        }
+
+        if (currentTime < lastFrameTimeMs + (1000 / maxFps)) {
+          requestAnimationFrame(mainLoop);
+          return;
+        }
+
+        lastFrameTimeMs = currentTime;
+
+        draw();
+
+        requestAnimationFrame(mainLoop);
+      }
+
+
+      // Update game
+      function update() {
+
+        if (gameState != "playing") {
+          return;
+        }
+
+        // Move UFO
+        if (keys["ArrowUp"] || keys["w"] || keys["W"]) {
+          ufo.y = ufo.y - ufo.speed;
+        }
+
+        if (keys["ArrowDown"] || keys["s"] || keys["S"]) {
+          ufo.y = ufo.y + ufo.speed;
+        }
+
+        if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+          ufo.x = ufo.x - ufo.speed;
+        }
+
+        if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+          ufo.x = ufo.x + ufo.speed;
+        }
+
+        // Keep UFO inside canvas
+        if (ufo.x < 20) ufo.x = 20;
+        if (ufo.x > 380) ufo.x = 380;
+        if (ufo.y < 20) ufo.y = 20;
+        if (ufo.y > 275) ufo.y = 275;
+
+        antennaAngle = antennaAngle + 0.08;
+
+
+        // Collect stars
+        for (var i = 0; i < stars.length; i++) {
+
+          if (!stars[i].collected &&
+              distance(ufo.x, ufo.y, stars[i].x, stars[i].y) < ufo.radius + 5) {
+
+            stars[i].collected = true;
+            starsCollected = starsCollected + 1;
+          }
+        }
+
+
+        // Check asteroid collisions
+        for (var i = 0; i < asteroids.length; i++) {
+
+          if (distance(ufo.x, ufo.y, asteroids[i].x, asteroids[i].y)
+              < ufo.radius + asteroids[i].radius) {
+
+            gameState = "gameover";
+          }
+        }
+
+
+        // Check win condition
+        if (starsCollected == stars.length &&
+            distance(ufo.x, ufo.y, 60, 270) < 55) {
+
+          gameState = "won";
+        }
+      }
+
+
+      function distance(x1, y1, x2, y2) {
+
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+
+        return Math.sqrt(dx * dx + dy * dy);
+      }
+
+
+      function restartGame() {
+
+        ufo.x = 340;
+        ufo.y = 225;
+
+        starsCollected = 0;
+        gameState = "playing";
+
+        for (var i = 0; i < stars.length; i++) {
+          stars[i].collected = false;
+        }
+      }
+
+
+      // Draw game
+      function draw() {
+
+        context.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Background
+        context.fillStyle = "black";
+        context.fillRect(0, 0, 400, 300);
+
+        // Collectible stars
+        for (var i = 0; i < stars.length; i++) {
+
+          if (!stars[i].collected) {
+
+            context.fillStyle = "yellow";
+
+            context.beginPath();
+            context.moveTo(stars[i].x, stars[i].y - 6);
+            context.lineTo(stars[i].x + 2, stars[i].y - 2);
+            context.lineTo(stars[i].x + 6, stars[i].y - 2);
+            context.lineTo(stars[i].x + 3, stars[i].y + 1);
+            context.lineTo(stars[i].x + 4, stars[i].y + 5);
+            context.lineTo(stars[i].x, stars[i].y + 3);
+            context.lineTo(stars[i].x - 4, stars[i].y + 5);
+            context.lineTo(stars[i].x - 3, stars[i].y + 1);
+            context.lineTo(stars[i].x - 6, stars[i].y - 2);
+            context.lineTo(stars[i].x - 2, stars[i].y - 2);
+            context.closePath();
+            context.fill();
+          }
+        }
+
+
+        // Green planet
+        context.beginPath();
+        context.arc(60, 270, 55, 0, 2 * Math.PI);
+        context.fillStyle = "green";
+        context.fill();
+
+        context.beginPath();
+        context.arc(40, 250, 8, 0, 2 * Math.PI);
+        context.fillStyle = "darkgreen";
+        context.fill();
+
+        context.beginPath();
+        context.arc(75, 285, 6, 0, 2 * Math.PI);
+        context.fill();
+
+
+        // Orange planet
+        context.beginPath();
+        context.ellipse(340, 270, 80, 18, 0, 0, 2 * Math.PI);
+        context.strokeStyle = "darkorange";
+        context.lineWidth = 4;
+        context.stroke();
+
+        context.beginPath();
+        context.arc(340, 270, 55, 0, 2 * Math.PI);
+        context.fillStyle = "darkorange";
+        context.fill();
+
+
+        // Asteroids
+        for (var i = 0; i < asteroids.length; i++) {
+
+          context.beginPath();
+          context.arc(
+            asteroids[i].x,
+            asteroids[i].y,
+            asteroids[i].radius,
+            0,
+            2 * Math.PI
+          );
+          context.fillStyle = "gray";
+          context.fill();
+
+          context.beginPath();
+          context.arc(
+            asteroids[i].x,
+            asteroids[i].y,
+            asteroids[i].radius / 2,
+            0,
+            2 * Math.PI
+          );
+          context.fillStyle = "dimgray";
+          context.fill();
+        }
+
+
+        // UFO
+        context.save();
+
+        context.translate(ufo.x - 340, ufo.y - 225);
+
+        // Body
+        context.beginPath();
+        context.ellipse(340, 225, 45, 15, 0, 0, 2 * Math.PI);
+        context.fillStyle = "blue";
+        context.fill();
+
+        // Dome
+        context.beginPath();
+        context.arc(340, 222, 23, Math.PI, 2 * Math.PI);
+        context.fillStyle = "lightblue";
+        context.fill();
+
+        // Lights
+        context.fillStyle = "lightgreen";
+
+        context.beginPath();
+        context.arc(315, 225, 3, 0, 2 * Math.PI);
+        context.fill();
+
+        context.beginPath();
+        context.arc(340, 230, 3, 0, 2 * Math.PI);
+        context.fill();
+
+        context.beginPath();
+        context.arc(365, 225, 3, 0, 2 * Math.PI);
+        context.fill();
+
+
+        // Antennas
+        var antennaMovement = Math.sin(antennaAngle) * 8;
+
+        context.strokeStyle = "white";
+        context.lineWidth = 3;
+
+        context.beginPath();
+        context.moveTo(312, 215);
+        context.lineTo(310 + antennaMovement, 190);
+        context.stroke();
+
+        context.beginPath();
+        context.arc(310 + antennaMovement, 190, 3, 0, 2 * Math.PI);
+        context.fillStyle = "purple";
+        context.fill();
+
+        context.beginPath();
+        context.moveTo(368, 215);
+        context.lineTo(370 - antennaMovement, 190);
+        context.stroke();
+
+        context.beginPath();
+        context.arc(370 - antennaMovement, 190, 3, 0, 2 * Math.PI);
+        context.fill();
+
+
+        // Cat
+        context.beginPath();
+        context.arc(340, 208, 12, 0, 2 * Math.PI);
+        context.fillStyle = "orange";
+        context.fill();
+
+        context.beginPath();
+        context.moveTo(330, 201);
+        context.lineTo(333, 190);
+        context.lineTo(337, 200);
+        context.fill();
+
+        context.beginPath();
+        context.moveTo(343, 200);
+        context.lineTo(347, 190);
+        context.lineTo(350, 201);
+        context.fill();
+
+        context.fillStyle = "black";
+
+        context.beginPath();
+        context.arc(336, 207, 2, 0, 2 * Math.PI);
+        context.fill();
+
+        context.beginPath();
+        context.arc(344, 207, 2, 0, 2 * Math.PI);
+        context.fill();
+
+        context.beginPath();
+        context.arc(340, 212, 1, 0, 2 * Math.PI);
+        context.fill();
+
+        context.restore();
+
+
+        // Game information
+        context.fillStyle = "white";
+        context.font = "14px Arial";
+
+        context.fillText(
+          "Stars: " + starsCollected + "/" + stars.length,
+          10,
+          20
+        );
+
+
+        // Game messages
+        if (gameState == "won") {
+
+          context.fillStyle = "yellow";
+          context.font = "24px Arial";
+          context.fillText("YOU WIN!", 145, 135);
+
+          context.font = "14px Arial";
+          context.fillText("Press R to restart", 140, 160);
+        }
+
+        if (gameState == "gameover") {
+
+          context.fillStyle = "red";
+          context.font = "24px Arial";
+          context.fillText("GAME OVER", 125, 135);
+
+          context.font = "14px Arial";
+          context.fillText("Press R to restart", 140, 160);
+        }
+      }
+    }
+  </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"480c9d8468c44ad3bed3c74fbcc6d6f3","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
+
+
+
